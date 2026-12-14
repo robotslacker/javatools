@@ -55,20 +55,15 @@ Maven 依赖（以及可选的 npm 依赖）收集成一个自包含的离线包
 
 整体流程：
 
-1. **联网机器**：安装插件（§2.1），在项目里接入（§2.2），生成离线包（§2.3）；
+1. **联网机器**：确认满足对使用方的要求（§2.8），安装插件（§2.1），在项目里接入（§2.2），生成离线包（§2.3）；
 2. **拷贝**：把 `offline/` 下的 `javarepo.zip`、`npmrepo.zip`（以及 `checksums.sha256`、`README-offline.md`）
    连同项目源码一起拷到离线机器；
 3. **离线机器**：解压后用 `mvn -o` 构建（§2.4）；
 4. 依赖有变化（任何 `pom.xml`、`package-lock.json`）时，回到联网机器重新生成，离线机上的 `offline/` 必须与
    源码版本匹配。
 
-两台机器都需要 JDK 17+、Maven 3.9.0+，项目有前端模块时还需要 Node/npm；具体版本由使用方项目决定，插件不做限制。
-离线机不需要能访问任何仓库。
-
-> **两台机器最好用同一个 Maven 版本。** `collect` 按**生成机上运行的 Maven** 收集默认生命周期插件
-> （没有在 POM 里写版本的 `maven-jar-plugin` 等）；离线机换了 Maven 版本，默认插件版本可能不同，就会缺包。
-> 使用方在 `pluginManagement` 里把用到的插件版本都写死，就不受这个影响。npm 同理：`npmrepo` 按 lockfile
-> 收集，离线机的 npm 只要能读这个 lockfile 即可。
+离线机不需要能访问任何仓库。接入前请先看 §2.8：插件对生成机的要求很少，但离线机的环境必须与生成机"对得上"，
+否则离线构建会缺包。
 
 ### 2.1 构建、测试、安装
 
@@ -251,6 +246,58 @@ mvn -o -N org.robotslacker.tools:offline-package-maven-plugin:1.0.0:verify \
 
 `offline.zip=false` 时保留 `javarepo/`、`npmrepo/` 目录，`checksums.sha256` 改为覆盖目录内所有文件。
 `checksums.sha256` **不覆盖** manifest、README、gaps 等元数据文件。
+
+### 2.8 对使用方的要求
+
+插件不限定使用方项目的 JDK、Maven、前端框架版本，只要求满足下表。总的原则：**插件只对生成机有版本要求；
+离线机的环境要与生成机一致**，因为离线包是按生成机的环境收集出来的。
+
+#### JDK
+
+| 场合 | 要求 |
+|---|---|
+| 生成机 | 运行 Maven 的 JDK ≥ 17（插件按 release 17 编译）。使用方项目自己编译成哪个 release、是否使用 toolchains，都不受影响 |
+| 离线机 | 插件不参与构建，JDK 只受使用方项目自身约束；只有在离线机上执行 `verify` 才需要 ≥ 17 |
+| 两台机器之间 | 建议同一个 JDK 大版本。插件只模拟目标平台的 `os.*` 属性，不模拟 `java.version`：依赖 POM 中按 JDK 激活的 profile 按生成机的 JDK 判断；`collect` 会尽量把 profile 依赖也打进包（§4.4），但不保证完整 |
+
+#### Maven
+
+| 场合 | 要求 |
+|---|---|
+| 生成机 | Maven 3.9.0 及以上的 3.9.x（插件按 Maven 3.9 API 编写；Maven 4 未验证） |
+| 离线机 | 与生成机使用同一个 Maven 版本，**或者**使用方在 `pluginManagement` 中写死所有用到的插件版本 |
+
+原因：没有写版本的默认生命周期插件（`maven-jar-plugin`、`maven-install-plugin` 等）由**生成机上运行的 Maven**
+决定；离线机换了 Maven 版本，默认插件版本可能不同，就会缺包。`maven-clean-plugin` 和 `maven-surefire-plugin`
+未声明版本时，插件分别按 `3.4.1`、`3.5.5` 收集。
+
+#### 测试框架
+
+只收集 surefire 的 JUnit Platform provider（`surefire-junit-platform`，即 JUnit 5 及以后）。使用 JUnit 4 或 TestNG
+的项目在离线机上无法执行测试（provider 不在包里），需要离线时加 `-DskipTests`。
+
+#### 前端（npm、Vaadin 等）
+
+| 项 | 要求 |
+|---|---|
+| 包管理器 | 只支持 npm。不支持 pnpm、yarn、bun（例如 Vaadin 开启 `pnpm.enable` 时不能用） |
+| lockfile | 每个前端模块根目录里**入库**的 `package-lock.json`，lockfile v2/v3（npm 7 及以后生成）。Vaadin/Flow 在生产构建结束时会删除它自己生成的 `package.json` / `package-lock.json`，所以必须提交进版本库（§4.7） |
+| integrity | lockfile 条目必须带 `sha512-` integrity |
+| 生成机的 npm | 只有本地缓存缺包时才调用 `npm pack --pack-destination`，需要支持该参数的 npm；缓存齐全时不需要 npm |
+| 前端框架版本 | 插件不识别也不限定框架版本，只看 lockfile |
+| **离线机的 Node / npm** | **插件不打包 Node 和 npm 本身。** 离线机必须预装前端构建工具所要求的 Node / npm 版本。Vaadin 会先用 `PATH` 上的 Node，版本不满足它的要求时会联网下载，离线机上这一步必然失败；所需版本随 Vaadin 版本变化（例如 Flow 25.3 要求 Node 24.x、npm ≥ 11.3），升级前端框架时要同步更新离线机 |
+
+#### 平台
+
+| 项 | 要求 |
+|---|---|
+| 离线机平台 | 只收集 `windows-x86_64`、`linux-amd64`、`linux-arm64`（glibc）三个平台（§4.1）。离线机是 macOS、Windows ARM、musl Linux（如 Alpine）时，平台相关的原生依赖（Maven classifier 或 npm 原生包）不在包里，相关构建会失败 |
+| 使用方自己的 POM | 使用方 reactor POM 中按 OS 激活的 profile 按**生成机的真实系统**判断，不会按三个目标平台模拟；依赖平台差异的依赖请放进依赖 POM 或用 classifier，而不是放在使用方自己的 OS profile 里 |
+
+#### 版本库
+
+- 依赖有变化（任何 `pom.xml`、`package-lock.json`）后必须重新生成离线包，离线机上的 `offline/` 要与源码版本匹配；
+- 使用方的 `mvn clean` 不能清理 `offline/`（§2.2、§4.8）。
 
 ---
 
@@ -864,7 +911,10 @@ profile-only 相关的问题不会进入 `gaps.txt`：坐标无法解析时 coll
 7. **npm registry 字段未实现**，manifest 中恒为空。
 8. **`mvn deploy` 不能用 `-o`**（Maven deploy 插件限制）；离线包文档里已明确说明，其他命令可以用 `-o`。
 9. **zip 使用 `BEST_SPEED`**，体积会比最高压缩率大，换取生成速度。
-10. **collect/verify 没有端到端自动化测试**，依赖真实 Maven 解析与网络；由生成和离线构建验证。
+10. **只模拟 `os.*`，不模拟 `java.version`**；使用方 reactor POM 的 OS profile 按生成机真实系统判断（§2.8）。
+11. **surefire 只收集 JUnit Platform provider**；JUnit 4 / TestNG 项目离线时不能跑测试（§2.8）。
+12. **不打包 Node / npm 本身**；离线机必须预装前端构建工具要求的版本（§2.8）。
+13. **collect/verify 没有端到端自动化测试**，依赖真实 Maven 解析与网络；由生成和离线构建验证。
     `NpmCollector` 的本地缓存复用有单元测试（不启动 npm）。
 
 ---

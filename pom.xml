@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        javatools 聚合 POM：只负责一次性构建/安装下面各工具，不被任何模块继承。
+        每个工具都是独立 POM，自己维护版本，也可以单独构建：
+            mvn install                                              # 全部安装到本地仓库
+            mvn -f offline-package-maven-plugin/pom.xml install      # 只装离线包插件
+            mvn -pl installer-framework,installer-framework/example test -Dvaadin.skip=true
+    -->
+    <groupId>org.robotslacker.tools</groupId>
+    <artifactId>javatools</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+
+    <modules>
+        <module>offline-package-maven-plugin</module>
+        <module>installer-framework</module>
+        <module>installer-framework/example</module>
+    </modules>
+</project>

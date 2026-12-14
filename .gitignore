@@ -1,1 +1,14 @@
-target/
+/target/
+/*/target/
+/*/*/target/
+/*/logs/
+.idea/
+.vscode/
+*.iml
+
+# Vaadin 生成物（installer-framework/example 构建时写入）
+**/frontend/generated/
+**/node_modules/
+**/.vite/
+**/.vaadin/
+**/tsconfig.tsbuildinfo

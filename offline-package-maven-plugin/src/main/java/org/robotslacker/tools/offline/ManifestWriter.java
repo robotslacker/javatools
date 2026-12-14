@@ -174,7 +174,7 @@ public final class ManifestWriter {
                   imported BOMs and every candidate dependency version Maven may read while
                   collecting), so an offline build does not degrade to "The POM for ... is
                   missing, no dependency information available".
-                  `mvn -o org.robotslacker.tools:offline-package-maven-plugin:1.0.0:verify`
+                  `mvn -o org.robotslacker.tools:offline-package-maven-plugin:1.1.0:verify`
                   re-checks that closure where the plugin is installed.
                   The jars of the losing candidate versions are packaged too
                   (`-Doffline.candidate.jars`, on by default): Maven never resolves them for

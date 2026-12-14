@@ -8,7 +8,7 @@
 
 | 目录 | 坐标 | 说明 |
 |---|---|---|
-| [offline-package-maven-plugin](offline-package-maven-plugin/README.md) | `org.robotslacker.tools:offline-package-maven-plugin:1.0.0` | Maven 插件：把一次联网构建所需的 Maven / npm 依赖收集成离线包（`javarepo.zip`、`npmrepo.zip`），让离线机器用 `mvn -o` 完成构建 |
+| [offline-package-maven-plugin](offline-package-maven-plugin/README.md) | `org.robotslacker.tools:offline-package-maven-plugin:1.1.0` | Maven 插件：把一次联网构建所需的 Maven / npm 依赖收集成离线包（`javarepo.zip`、`npmrepo.zip`），让离线机器用 `mvn -o` 完成构建 |
 | [installer-framework](installer-framework/README.md) | `org.robotslacker.tools:installer-framework:1.1.0` | 安装程序框架（install4j 风格）：Web 向导 / 终端两种运行方式、检查、文件复制、服务注册、失败回滚；附 `pack/pack.sh` 打离线安装包 |
 | [installer-framework/example](installer-framework/example/README.md) | `org.robotslacker.tools:installer-example:1.0.0` | installer-framework 的最简完整示例，新安装程序可以从复制它开始 |
 

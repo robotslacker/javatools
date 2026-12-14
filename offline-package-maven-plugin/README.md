@@ -1,6 +1,6 @@
 # offline-package-maven-plugin
 
-> 适用版本：`1.0.0`。源码位于 javatools 仓库（https://gitee.com/RobotSlacker/javatools），供多个项目共用。
+> 适用版本：`1.1.0`。源码位于 javatools 仓库（https://gitee.com/RobotSlacker/javatools），供多个项目共用。
 >
 > - **使用者**看第 2 节：安装插件、接入项目、生成离线包、在离线机上构建、校验；
 > - **维护者**再看第 3 节以后：模块结构、关键设计、扩展点与调试方法。
@@ -15,7 +15,7 @@ Maven 依赖（以及可选的 npm 依赖）收集成一个自包含的离线包
 
 | 项 | 值 |
 |---|---|
-| 坐标 | `org.robotslacker.tools:offline-package-maven-plugin:1.0.0` |
+| 坐标 | `org.robotslacker.tools:offline-package-maven-plugin:1.1.0` |
 | `packaging` | `maven-plugin` |
 | `goalPrefix` | `offline-package` |
 | Goal | `collect`、`verify` |
@@ -90,7 +90,7 @@ mvn -f offline-package-maven-plugin/pom.xml install
             <plugin>
                 <groupId>org.robotslacker.tools</groupId>
                 <artifactId>offline-package-maven-plugin</artifactId>
-                <version>1.0.0</version>
+                <version>1.1.0</version>
             </plugin>
         </plugins>
     </pluginManagement>
@@ -199,7 +199,7 @@ NPM_CONFIG_CACHE=<offline>/npmrepo NPM_CONFIG_OFFLINE=true \
 于使用方项目根目录执行：
 
 ```bash
-mvn -o -N org.robotslacker.tools:offline-package-maven-plugin:1.0.0:verify \
+mvn -o -N org.robotslacker.tools:offline-package-maven-plugin:1.1.0:verify \
   -Doffline.dir=<offline>
 ```
 
@@ -799,15 +799,15 @@ private boolean foo;
 
 ### 5.11 版本与发布
 
-插件版本 `1.0.0` 出现在多个位置，升级时必须一起改：
+插件版本 `1.1.0` 出现在多个位置，升级时必须一起改：
 
 | 位置 | 说明 |
 |---|---|
 | `offline-package-maven-plugin/pom.xml` 的 `<version>` | 插件自身版本 |
-| `ManifestWriter.readme()` | 生成文案里的 `...:1.0.0:verify` 坐标 |
-| 本文 | §2.2 的接入示例、§2.5 的 `...:1.0.0:verify` |
+| `ManifestWriter.readme()` | 生成文案里的 `...:1.1.0:verify` 坐标 |
+| 本文 | §2.2 的接入示例、§2.5 的 `...:1.1.0:verify` |
 | 各使用方根 POM 的 `pluginManagement` | 使用方各自升级，不在本仓库 |
-| 各使用方的离线章节 | 其中的 `...:1.0.0:verify` 坐标 |
+| 各使用方的离线章节 | 其中的 `...:1.1.0:verify` 坐标 |
 | `offline/README-offline.md` | 重新生成时自动更新，不手工改 |
 
 发布/分发注意：

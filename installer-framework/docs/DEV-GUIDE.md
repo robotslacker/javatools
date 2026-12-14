@@ -3,7 +3,8 @@
 > 读者：要继续完善 `installer-framework` 本身的人：增加页面、字段类型、动作、检查，修改 Web 界面或执行引擎。
 > 只想用框架做安装程序的人，请看 [使用手册](USER-GUIDE.md)。
 >
-> 设计背景见仓库根目录的 `docs/DBINSTALL-DESIGN.md`（决策 D1–D15）和 `docs/INSTALLER-FRAMEWORK-V2-DESIGN.md`。**以代码为准。**
+> 框架最初随 slackerdb 的安装程序一起设计，早期设计文档（决策 D1–D15、V2 页面类方案）留在 slackerdb 仓库，
+> 只作历史参考。**以代码和本手册为准。**
 
 ---
 

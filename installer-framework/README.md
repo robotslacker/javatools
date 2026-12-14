@@ -80,6 +80,7 @@ mvn -o test -pl installer-framework,installer-framework/example -Dvaadin.skip=tr
 ```
 
 产品需要自己 import `vaadin-bom`（Web 向导用到 Vaadin），版本与本模块 `pom.xml` 的 `vaadin.version` 一致。
+Java 包名 `org.slackerdb.installer` 是历史沿用的名字，框架本身不依赖、也不认识任何具体产品。
 打安装包用本目录的 `pack/pack.sh`（或 `pack.ps1`），脚本按自身位置找模板，可以从任何目录调用：
 
 ```bash

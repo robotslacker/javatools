@@ -5,9 +5,12 @@
     <modelVersion>4.0.0</modelVersion>
 
     <!--
-      独立 POM：不继承产品根 POM。
-      产品根 POM 有项目级 <dependencies>（fastjson2/logback/JUnit 等），
-      插件只需要 Maven API，避免无谓依赖和 slf4j 冲突。
+      独立 POM：不继承任何使用方 POM，插件只需要 Maven API，避免无谓依赖和 slf4j 冲突。
+
+      版本策略：不限定 JDK / Maven 的具体版本，运行时以调用者当前的 JDK 和 Maven 为准。
+      下面只声明代码本身需要的最低版本：
+        - JDK 17：代码用到 record、文本块、Stream.toList()；
+        - Maven 3.9.0：编译所依据的 Maven / resolver API 版本（Maven 的 API 由运行时提供，scope 为 provided）。
     -->
     <groupId>org.robotslacker.tools</groupId>
     <artifactId>offline-package-maven-plugin</artifactId>
@@ -18,14 +21,15 @@
     <description>Collect a clean Maven repository for offline builds.</description>
 
     <prerequisites>
-        <maven>3.9.16</maven>
+        <maven>3.9.0</maven>
     </prerequisites>
 
     <properties>
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <maven.api.version>3.9.16</maven.api.version>
-        <maven.resolver.version>1.9.27</maven.resolver.version>
+        <!-- 最低支持的 Maven 版本及其自带的 resolver 版本；只用于编译，不决定运行时版本 -->
+        <maven.api.version>3.9.0</maven.api.version>
+        <maven.resolver.version>1.9.4</maven.resolver.version>
         <jackson.version>2.18.2</jackson.version>
         <junit.version>6.0.3</junit.version>
     </properties>

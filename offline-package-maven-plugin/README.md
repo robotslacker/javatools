@@ -19,8 +19,8 @@ Maven 依赖（以及可选的 npm 依赖）收集成一个自包含的离线包
 | `packaging` | `maven-plugin` |
 | `goalPrefix` | `offline-package` |
 | Goal | `collect`、`verify` |
-| 字节码目标 | Java 17（`maven.compiler.release=17`） |
-| Maven API | 3.9.16 |
+| 最低 JDK | 17（`maven.compiler.release=17`）；更新的 JDK 都可以，以调用者的 JDK 为准 |
+| 最低 Maven | 3.9.0（`<prerequisites>` 与编译用的 Maven API 版本）；以调用者的 Maven 为准 |
 | 父 POM | 无。刻意不继承任何使用方 POM |
 | 接入方式 | 使用方在自己的根 POM 里声明插件（通常放在一个 profile 中），见 §2.2 |
 | 产物 | `offline/` 目录：两个 zip、manifest、校验和等 |
@@ -62,7 +62,13 @@ Maven 依赖（以及可选的 npm 依赖）收集成一个自包含的离线包
 4. 依赖有变化（任何 `pom.xml`、`package-lock.json`）时，回到联网机器重新生成，离线机上的 `offline/` 必须与
    源码版本匹配。
 
-两台机器都需要：JDK、Maven 3.9.16；项目有前端模块时还需要 Node/npm。离线机不需要能访问任何仓库。
+两台机器都需要 JDK 17+、Maven 3.9.0+，项目有前端模块时还需要 Node/npm；具体版本由使用方项目决定，插件不做限制。
+离线机不需要能访问任何仓库。
+
+> **两台机器最好用同一个 Maven 版本。** `collect` 按**生成机上运行的 Maven** 收集默认生命周期插件
+> （没有在 POM 里写版本的 `maven-jar-plugin` 等）；离线机换了 Maven 版本，默认插件版本可能不同，就会缺包。
+> 使用方在 `pluginManagement` 里把用到的插件版本都写死，就不受这个影响。npm 同理：`npmrepo` 按 lockfile
+> 收集，离线机的 npm 只要能读这个 lockfile 即可。
 
 ### 2.1 构建、测试、安装
 
@@ -333,8 +339,8 @@ mvn ...:verify
 | 类别 | 依赖/插件 | 作用 |
 |---|---|---|
 | packaging | `maven-plugin` | 产出 Maven 插件描述符 |
-| API（provided） | `maven-plugin-api`、`maven-core`、`maven-model`、`maven-artifact` 3.9.16 | Mojo、项目模型、依赖解析入口 |
-| API（provided） | `maven-resolver-api`、`maven-resolver-util` 1.9.27 | Aether 会话、工件/依赖解析、过滤器 |
+| API（provided） | `maven-plugin-api`、`maven-core`、`maven-model`、`maven-artifact` 3.9.0 | Mojo、项目模型、依赖解析入口；运行时用调用者的 Maven |
+| API（provided） | `maven-resolver-api`、`maven-resolver-util` 1.9.4（Maven 3.9.0 自带的版本） | Aether 会话、工件/依赖解析、过滤器 |
 | API（provided） | `maven-plugin-annotations` 3.15.1 | `@Mojo`/`@Parameter`/`@Component` |
 | 运行期 | `jackson-databind` 2.18.2 | 读写 `package-lock.json`、`packages.json`、`manifest.json` |
 | 测试 | `junit-jupiter` 6.0.3 | `PomGraphTest` |
@@ -593,8 +599,9 @@ POM 闭包统计和 `RESULT: OK/FAIL`。
 
 ### 5.1 环境要求
 
-- JDK 17 或更高（插件按 release 17 编译；用 JDK 21 构建也可以）。
-- Maven 3.9.16（POM 的 `<prerequisites>` 与 API 版本都锁在这个版本）。
+- JDK 17 或更高（插件按 release 17 编译；用更新的 JDK 构建和运行都可以）。
+- Maven 3.9.0 或更高。`<prerequisites>` 和编译用的 Maven/resolver API 版本都是**最低**版本，不是锁定版本；
+  提高它们会抬高所有使用方的门槛，只有用到新 API 时才改，并同步本节和根 README。
 - 首次构建/生成离线包需要网络；之后本地缓存（Maven 本地仓库、npm 缓存、上一版 `npmrepo`）里已有的文件
   不会重新下载。
 - 只有 npm 采集遇到本地缓存没有的包、或需要查询 `npm config get cache` 时才需要 Node/npm 在 `PATH` 中
@@ -764,7 +771,7 @@ private boolean foo;
 
 ### 5.12 代码约定与不变量
 
-- **Java 17**：不要用 21 的语法/API；插件要能在 Maven 运行的较低 JDK 上工作。
+- **最低 Java 17 / Maven 3.9.0**：不要用 Java 21 的语法/API，也不要用 Maven 3.9.0 之后才有的 API；插件要能在使用方的较低 JDK / Maven 上工作。
 - **不继承使用方 POM**：不要添加 `<parent>`，不要依赖任何使用方的模块。
 - **运行期依赖最小化**：目前只有 Jackson（lockfile/manifest JSON）。新增运行期依赖会进入插件的类加载器，
   也会增加离线包体积，必须谨慎。

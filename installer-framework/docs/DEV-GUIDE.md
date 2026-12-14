@@ -307,7 +307,7 @@ mvn -o test -pl installer-framework,installer-framework/example -Dvaadin.skip=tr
 
 ## 6. 编码约定
 
-- **Java 21，不引入新的依赖。**
+- **最低 Java 21（Vaadin 25 的要求），不引入新的依赖。** 不要用 Java 21 之后才有的语法/API，也不要加 enforcer 之类限定 JDK / Maven 具体版本的配置。
   - YAML 用 SnakeYAML，并且使用严格的解析器：`yes`/`on` 不会被当成布尔值。
   - SSH 用 JSch。
   - 不使用 Bean Validation：v2 已经移除 hibernate-validator。

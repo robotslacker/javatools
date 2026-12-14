@@ -14,9 +14,14 @@
 
 ## 环境要求
 
-- JDK 21（installer-framework 要求 21；插件本身按 Java 17 编译）
-- Maven 3.9.16
-- Node：只有在不加 `-Dvaadin.skip=true` 构建 installer-framework/example 的生产包时才需要
+不限定 JDK、Maven、Node.js 的具体版本，构建和运行都以调用者当前环境里的版本为准。下面只是代码或依赖本身决定的最低版本：
+
+| 工具 | JDK | Maven | Node.js / npm |
+|---|---|---|---|
+| offline-package-maven-plugin | 17+（用到 record、文本块等） | 3.9.0+（编译所依据的 Maven API） | 只在采集 npm 依赖、本地缓存又缺包时需要；`package-lock.json` 须为 lockfile v2/v3（npm 7+ 生成） |
+| installer-framework / example | 21+（Vaadin 25 的要求） | 无额外要求 | 只在不加 `-Dvaadin.skip=true` 构建 example 的生产包时需要；Vaadin 优先用 `PATH` 里的 Node，没有或低于 Vaadin 的最低要求时自己下载一份 |
+
+日常验证用的是 JDK 21、Maven 3.9.16、Node 24；更低的版本只保证能编译，没有逐一实测。
 
 ## 构建与安装
 

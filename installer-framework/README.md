@@ -80,7 +80,7 @@ mvn -o test -pl installer-framework,installer-framework/example -Dvaadin.skip=tr
 <dependency>
     <groupId>org.robotslacker.tools</groupId>
     <artifactId>installer-framework</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
 </dependency>
 ```
 

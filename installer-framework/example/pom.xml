@@ -17,7 +17,7 @@
         <!-- 最低 Java 21（Vaadin 25 的要求），不限定具体 JDK / Maven 版本 -->
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <installer-framework.version>1.0.0</installer-framework.version>
+        <installer-framework.version>1.1.0</installer-framework.version>
         <spring-boot.version>4.1.1</spring-boot.version>
         <vaadin.version>25.3.2</vaadin.version>
         <slf4j.version>2.0.18</slf4j.version>

@@ -1,8 +1,9 @@
 # offline-package-maven-plugin 开发文档
 
 > 适用版本：`1.0.0`。本文面向维护者，说明插件解决的问题、模块结构、关键设计、扩展点与调试方法。
-> 使用侧步骤（生成离线包、在离线机构建）见使用方项目根目录的离线包章节；
-> 本文第 2 节只给出维护者最常用的最短命令。
+> 源码位于 javatools 仓库（https://gitee.com/RobotSlacker/javatools），供多个项目共用。
+> 使用侧步骤（生成离线包、在离线机构建）见各使用方项目自己的离线包章节；
+> 本文第 2 节给出接入方式和维护者最常用的最短命令。
 
 ---
 
@@ -20,8 +21,8 @@ Maven 依赖（以及可选的 npm 依赖）收集成一个自包含的离线包
 | Goal | `collect`、`verify` |
 | 字节码目标 | Java 17（`maven.compiler.release=17`） |
 | Maven API | 3.9.16 |
-| 父 POM | 无。刻意不继承产品根 POM |
-| 进入产品 reactor | 仅 `-Poffline-package` |
+| 父 POM | 无。刻意不继承任何使用方 POM |
+| 接入方式 | 使用方在自己的根 POM 里声明插件（通常放在一个 profile 中），见 §2.2 |
 | 产物 | `offline/` 目录：两个 zip、manifest、校验和等 |
 
 ### 1.1 两个 goal
@@ -33,14 +34,14 @@ Maven 依赖（以及可选的 npm 依赖）收集成一个自包含的离线包
 
 ### 1.2 为什么是独立 POM
 
-产品根 POM 有项目级 `<dependencies>`（fastjson2、logback、JUnit 等）、JDK 21 enforcer 和大量插件配置。
+使用方的根 POM 通常带有项目级 `<dependencies>`（JSON、日志、JUnit 等）、JDK enforcer 和大量插件配置。
 插件只需要 Maven API，独立 POM 可以：
 
-- 避免把产品依赖带进 Maven 插件的类加载器，尤其是 slf4j/logback 冲突；
+- 避免把使用方的依赖带进 Maven 插件的类加载器，尤其是 slf4j/logback 冲突；
 - 允许插件自身用 Java 17 构建和运行，不抬高使用门槛；
-- 让插件可以被单独 `install` 到本地仓库，再被根 POM 的 `-Poffline-package` 调用。
+- 让插件可以被单独 `install` 到本地仓库，再被任意使用方调用。
 
-**不要**把该模块改成继承产品根 POM；这会让插件构建受产品 reactor 约束，也会改变它的依赖闭包。
+**不要**给该模块加 `<parent>`；这会让插件构建受某个使用方约束，也会改变它的依赖闭包。
 
 ### 1.3 非目标
 
@@ -54,20 +55,73 @@ Maven 依赖（以及可选的 npm 依赖）收集成一个自包含的离线包
 
 ### 2.1 构建、测试、安装
 
+在 javatools 仓库根目录：
+
 ```bash
-# 编译 + 跑单元测试（PomGraphTest）
+# 编译 + 跑单元测试（PomGraphTest、NpmCollectorTest）
 mvn -f offline-package-maven-plugin/pom.xml clean package
 
-# 安装到本地仓库，供 -Poffline-package 调用
+# 安装到本地仓库，供使用方调用
 mvn -f offline-package-maven-plugin/pom.xml install
 ```
 
-必须先 `install`。根 POM 的 `offline-package` profile 会在 `validate` 阶段调用 `collect`，此时插件必须已经
-存在于本地仓库；不能指望“同一次 reactor 构建里先编译插件、再执行插件”。
+必须先 `install`。使用方会在 `validate` 阶段调用 `collect`，此时插件必须已经存在于本地仓库。
 
-### 2.2 生成离线包
+### 2.2 在使用方项目中接入
 
-在仓库根目录：
+在使用方根 POM 中固定插件版本，并用一个 profile 门控 `collect`，正常构建不会触发采集：
+
+```xml
+<build>
+    <pluginManagement>
+        <plugins>
+            <plugin>
+                <groupId>org.robotslacker.tools</groupId>
+                <artifactId>offline-package-maven-plugin</artifactId>
+                <version>1.0.0</version>
+            </plugin>
+        </plugins>
+    </pluginManagement>
+</build>
+
+<profiles>
+    <profile>
+        <id>offline-package</id>
+        <properties>
+            <offline.dir>${project.basedir}/offline</offline.dir>
+        </properties>
+        <build>
+            <plugins>
+                <plugin>
+                    <groupId>org.robotslacker.tools</groupId>
+                    <artifactId>offline-package-maven-plugin</artifactId>
+                    <!-- 只在根项目执行一次；collect 自己遍历整个 reactor -->
+                    <inherited>false</inherited>
+                    <executions>
+                        <execution>
+                            <id>collect-offline-package</id>
+                            <phase>validate</phase>
+                            <goals>
+                                <goal>collect</goal>
+                            </goals>
+                            <configuration>
+                                <outputDirectory>${offline.dir}</outputDirectory>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins>
+        </build>
+    </profile>
+</profiles>
+```
+
+使用方的 `mvn clean` 不要清理 `offline/`：离线包同时是离线构建的 `-Dmaven.repo.local.tail` 仓库（见 §4.8）。
+如果使用方有前端模块，`package.json` 和 `package-lock.json` 必须入库（见 §4.7）。
+
+### 2.3 生成离线包
+
+以下命令都在使用方项目根目录执行，并假设 profile 名为 `offline-package`（与 §2.2 一致）：
 
 ```bash
 mvn -Poffline-package validate
@@ -87,33 +141,26 @@ mvn -Poffline-package validate \
   -Doffline.clean=true
 ```
 
-### 2.3 校验离线仓库
+### 2.4 校验离线仓库
 
-先解压 `javarepo.zip`（注意不要多解压一层），然后在离线机上：
+先解压 `javarepo.zip`（注意不要多解压一层），然后在**已安装插件的机器**（通常就是生成离线包的机器）上，
+于使用方项目根目录执行：
 
 ```bash
-# 1. 用包内仓库构建并安装插件（源码包内包含本模块）
-mvn -o -f offline-package-maven-plugin/pom.xml install \
-  -Dmaven.repo.local=/tmp/m2 \
-  -Dmaven.repo.local.tail=<offline>/javarepo
-
-# 2. 校验 javarepo
 mvn -o -N org.robotslacker.tools:offline-package-maven-plugin:1.0.0:verify \
-  -Dmaven.repo.local=/tmp/m2 \
-  -Dmaven.repo.local.tail=<offline>/javarepo \
   -Doffline.dir=<offline>
 ```
 
-`verify` 会把 `offline/javarepo` 当作本地仓库，重新解析当前 reactor 的依赖，并审计整个仓库的 POM 闭包。
-报告写到 `offline/verify-report-<os>-<arch>.txt`。
+`verify` 内部把 `<offline>/javarepo` 当作本地仓库，重新解析当前 reactor 的依赖，并审计整个仓库的 POM 闭包；
+插件本身仍从常规本地仓库（`~/.m2`）加载。报告写到 `<offline>/verify-report-<os>-<arch>.txt`。
 
-> `/tmp/m2` 只是“可写主仓库”的占位；Windows 上换成 `%TEMP%\m2` 等可写目录即可。`<offline>` 指离线包解压后
-> 的目录（其中直接包含 `javarepo/` 和 `npmrepo/`）。
+> `<offline>` 指离线包解压后的目录（其中直接包含 `javarepo/` 和 `npmrepo/`）。
 
-> `javarepo` 不包含插件自身，因为插件也是 reactor 模块（见 §4.2）。上面的第 1 步就是为此准备的：离线机
-> 先从源码包安装插件，再执行 `verify`。
+> `javarepo` 不包含插件自身：`collect` 会跳过 `org.robotslacker.tools:offline-package-maven-plugin`（见 §4.3），
+> 插件的运行期依赖（Jackson）也只在使用方自己用到时才会进包。要在离线机上跑 `verify`，需要另外把插件及其
+> 运行期依赖装进离线机的本地仓库。
 
-### 2.4 参数
+### 2.5 参数
 
 | Maven 属性 | Mojo 字段 | 默认值 | 说明 |
 |---|---|---|---|
@@ -131,7 +178,7 @@ mvn -o -N org.robotslacker.tools:offline-package-maven-plugin:1.0.0:verify \
 
 `offline.platforms` 只接受 `Platform.DEFAULTS` 里的 id；未知值会以 `MojoFailureException` 失败。
 
-### 2.5 产物
+### 2.6 产物
 
 `offline.zip=true`（默认）时：
 
@@ -156,7 +203,7 @@ mvn -o -N org.robotslacker.tools:offline-package-maven-plugin:1.0.0:verify \
 
 ```text
 offline-package-maven-plugin/
-├── pom.xml                          # 独立 POM（不继承产品根 POM）
+├── pom.xml                          # 独立 POM（不继承任何使用方 POM）
 ├── README.md                        # 本文
 └── src/
     ├── main/java/org/robotslacker/tools/offline/
@@ -273,7 +320,7 @@ mvn ...:verify
 `MavenCollector.collectDependencies()` 对 reactor 中每个项目调用 `ProjectDependenciesResolver.resolve()`：
 
 - scope 过滤：`compile`、`runtime`、`test`、`provided`，排除 `system`；
-- `ProjectGavFilter` 排除 reactor 自身的 GAV（模块产物不在 `javarepo`，由源码包在离线机现场构建）；
+- `ProjectGavFilter` 排除 reactor 自身的 GAV（模块产物不在 `javarepo`，由使用方源码在离线机现场构建）；
 - 任何 unresolved dependency 或 collection error 都直接抛出，不做“尽力而为”。
 
 采集范围包含 test/provided，因为离线构建要能跑测试；这也意味着这些依赖的 POM 会被纳入闭包。
@@ -465,7 +512,7 @@ Maven 的就近原则会让某些版本只被“读 POM”而不被解析 jar。
 小文件；zip 是传输载体。`offline.zip=false` 时保留目录，manifest 的 `*Archived` 为 `false`。
 
 `mvn clean` 不会删除 `offline/`：离线包同时是离线构建的 `-Dmaven.repo.local.tail` 仓库，清掉它等于删掉
-构建自己要用的仓库。根 POM 的 clean 配置只清理 `dist/`。
+构建自己要用的仓库。使用方配置 `maven-clean-plugin` 的额外 fileset 时，不要把 `offline/` 包含进去。
 
 ### 4.9 校验（verify）
 
@@ -534,7 +581,7 @@ mvn -Poffline-package validate \
 4. 用快速参数跑一次 `collect`，检查输出目录、`manifest.json`、`gaps.txt`；
 5. 跑完整三平台 + npm；
 6. 解压 zip，在 `-o` 模式下做一次真实 `clean package`（或至少 `verify`）；
-7. 如果改了参数、输出文件或行为，同步更新本文和根 README 的离线章节。
+7. 如果改了参数、输出文件或行为，同步更新本文，并通知各使用方更新自己的离线章节。
 
 ### 5.4 新增或修改参数
 
@@ -550,7 +597,7 @@ private boolean foo;
 - 属性名统一 `offline.` 前缀；字段名用 camelCase；
 - 布尔参数用 `-Doffline.foo=true/false` 覆盖；
 - 默认值要能保证“不传参数也能生成完整包”；
-- 改完同步 §2.4 参数表、根 README 的离线章节，以及 `ManifestWriter` 里生成的说明（如果需要）。
+- 改完同步 §2.5 参数表、各使用方的离线章节，以及 `ManifestWriter` 里生成的说明（如果需要）。
 
 ### 5.5 新增目标平台
 
@@ -652,23 +699,22 @@ private boolean foo;
 | 位置 | 说明 |
 |---|---|
 | `offline-package-maven-plugin/pom.xml` 的 `<version>` | 插件自身版本 |
-| 根 `pom.xml` 的 `pluginManagement` | `-Poffline-package` 调用时使用的版本 |
 | `ManifestWriter.readme()` | 生成文案里的 `...:1.0.0:verify` 坐标 |
-| 根 `README-CN.adoc` / `README.adoc` | 离线章节里的 `...:1.0.0:verify` |
+| 本文 | §2.2 的接入示例、§2.4 的 `...:1.0.0:verify` |
+| 各使用方根 POM 的 `pluginManagement` | 使用方各自升级，不在本仓库 |
+| 各使用方的离线章节 | 其中的 `...:1.0.0:verify` 坐标 |
 | `offline/README-offline.md` | 重新生成时自动更新，不手工改 |
 
 发布/分发注意：
 
-- 插件模块**不在**默认 reactor 中；只有 `-Poffline-package` 会把它加进来。加进来的目的不是把插件打进
-  `javarepo`（插件是 reactor 模块，会被 `ProjectGavFilter`/`add()` 排除），而是让它的运行期依赖（Jackson）
-  和构建插件进入采集范围；
-- `release/src/main/assembly/source.xml` 会把本模块打进源码包，离线机因此可以重新构建插件；
-- 插件产物不进入 `javarepo`，离线机要先从源码包安装插件。
+- 插件在 javatools 仓库独立构建，**不进入**任何使用方的 reactor；使用方只通过坐标引用已安装的插件；
+- 插件产物及其运行期依赖不进入 `javarepo`（`collectPlugin()` 显式跳过插件自身），离线机需要 `verify` 时
+  要另外安装插件。
 
 ### 5.12 代码约定与不变量
 
 - **Java 17**：不要用 21 的语法/API；插件要能在 Maven 运行的较低 JDK 上工作。
-- **不继承产品 POM**：不要添加 `<parent>`，不要依赖产品模块。
+- **不继承使用方 POM**：不要添加 `<parent>`，不要依赖任何使用方的模块。
 - **运行期依赖最小化**：目前只有 Jackson（lockfile/manifest JSON）。新增运行期依赖会进入插件的类加载器，
   也会增加离线包体积，必须谨慎。
 - **Maven API 用 `provided`**：`maven-plugin-api`、`maven-core`、`maven-model`、`maven-artifact`、

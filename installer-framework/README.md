@@ -67,9 +67,14 @@ public class HelloInstallPage extends InstallPage {
 mvn -o test -pl installer-framework,installer-framework/example -Dvaadin.skip=true
 ```
 
-## 在产品中使用
+## 使用说明
 
-先在 javatools 仓库根目录 `mvn install`（或 `mvn -pl installer-framework install`）把框架装到本地仓库，产品 POM 再依赖：
+完整内容见 [使用手册](docs/USER-GUIDE.md)；下面是做一个安装程序的完整流程，括号里是手册对应章节。
+
+### 1. 建模块、加依赖
+
+最快的方式是复制 [example/](example/README.md)，改包名和产品信息。先在 javatools 仓库根目录 `mvn install`
+（或 `mvn -pl installer-framework install`）把框架装到本地仓库，产品 POM 再依赖：
 
 ```xml
 <dependency>
@@ -79,10 +84,55 @@ mvn -o test -pl installer-framework,installer-framework/example -Dvaadin.skip=tr
 </dependency>
 ```
 
-产品需要自己 import `vaadin-bom`（Web 向导用到 Vaadin），版本与本模块 `pom.xml` 的 `vaadin.version` 一致。
-Java 包名 `org.slackerdb.installer` 是历史沿用的名字，框架本身不依赖、也不认识任何具体产品。
-打安装包用本目录的 `pack/pack.sh`（或 `pack.ps1`），脚本按自身位置找模板，可以从任何目录调用：
+- 产品还要 import `vaadin-bom`，版本与本模块 `pom.xml` 的 `vaadin.version` 一致；
+- 打可执行 jar 需要 `vaadin-maven-plugin`（`forceProductionBuild`）和 `spring-boot-maven-plugin`（`mainClass`、`repackage`），照抄 `example/pom.xml`；
+- 只 import `org.slackerdb.installer.*`，不要用 `org.slackerdb.installer.internal.*`。包名是历史沿用的名字，框架本身不依赖、也不认识任何具体产品。
+
+### 2. 写安装程序（§1、§2、§4、§5）
+
+- 入口类继承 `InstallerApp`，在 `configure()` 里设置产品信息，并按顺序 `addXxxPage(...)`，调用顺序就是页面顺序；
+- 页面继承框架的 16 个默认页面之一，只重载要改的方法。`init()` 只执行一次，依赖用户输入的逻辑放在 `onEnter` / `validate` / `onNext`；
+- 自定义表单用 `FormPage` 声明字段（`addTextField("hello.greeting")` 等）；字段值进变量表，模板和命令里用 `${hello.greeting}` 引用。
+
+### 3. 列出安装动作和检查（§6、§7）
+
+- 安装动作写在安装页的 `init()` 里，按 `addAction` 顺序执行：`InstallFilesAction`（复制程序文件）、`RenderTemplateAction`（模板生成配置）、
+  `EditConfigAction`（改 `key=value` 配置）、`ExecAction`（执行命令）、`ServiceAction`（注册 systemd / WinSW 服务，服务进程须前台运行）；
+- 自己写的动作通过框架做文件操作，失败时自动回滚；
+- 系统检查写在检查页里（磁盘、端口、内存、命令等），全部检查通过后才会修改目标机。
+
+### 4. 界面文字（§2.5）
+
+代码里只写 key，文字放在 `src/main/resources/i18n/messages.properties`（中文）和 `messages_en.properties`（英文）。
+产品可以用同样的 key 覆盖框架自己的文字。
+
+### 5. 测试（§9）
+
+用 `org.slackerdb.installer.testing.InstallerTester` 在临时目录里真实执行安装，不需要 root、虚拟机或浏览器；
+平台、root、端口都可以模拟。写法见 `example/src/test/.../HelloInstallerTest.java`。
+
+### 6. 打安装包（§10）
+
+1. `mvn package` 得到安装程序的可执行 jar；
+2. 准备程序文件（`COMMON_DIST`）和每个平台的资源目录：`<RESOURCE_DIR>/<平台>/jdk`，Windows 另外要 `winsw/WinSW-x64.exe`；
+3. 写 `pack.conf`（参照 `example/pack/pack.conf`，各项含义见 `pack/pack.sh` 文件头），然后：
 
 ```bash
-<javatools>/installer-framework/pack/pack.sh --conf <产品>/pack/pack.conf --host linux-x64
+<javatools>/installer-framework/pack/pack.sh --conf <产品>/pack/pack.conf --host linux-x64 [--targets linux-x64,linux-aarch64]
+<javatools>/installer-framework/pack/pack.sh --conf <产品>/pack/pack.conf --host windows-x64
 ```
+
+脚本按自身位置找模板，可以从任何目录调用。Windows 上没有 bash 时用 `pack\pack.ps1 -Conf pack.conf`（只能打 windows-x64）。
+产物是自带 JDK 的离线安装包（tar.gz 或 zip），包含 `install.sh` / `install.bat`、安装程序 jar、payload 和响应文件样例。
+
+### 7. 在目标机上安装（§3）
+
+| 命令 | 作用 |
+|---|---|
+| `./install.sh` | Web 向导（默认端口 8088，监听所有网卡，没有登录保护） |
+| `./install.sh --print-sample` | 输出带注释的完整响应文件样例 |
+| `./install.sh -f x.yaml [--dry-run] [--yes]` | 终端安装；`--dry-run` 只校验不改动，`--yes` 对确认问题回答"是" |
+| `./install.sh --lang en` | 英文界面 |
+| `./install.sh --uninstall --install-dir <目录> --yes` | 卸载，默认保留数据目录；加 `--remove-data` 才删除 |
+
+Windows 上用 `install.bat`，参数相同。退出码：0 成功，1 校验或检查失败（未改动），2 执行失败（已回滚），3 集群部分节点失败。

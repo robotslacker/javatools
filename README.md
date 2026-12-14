@@ -56,7 +56,11 @@ mvn -pl installer-framework install
 ```
 
 产品还需要 import 与框架同版本的 `vaadin-bom`。打安装包用 `<javatools>/installer-framework/pack/pack.sh`，
-脚本按自身位置找模板，可以从产品目录直接调用。详见 [installer-framework/README.md](installer-framework/README.md)。
+脚本按自身位置找模板，可以从产品目录直接调用。
+
+完整使用说明见 [installer-framework/README.md](installer-framework/README.md)「使用说明」：建模块和依赖、写页面、
+安装动作与检查、界面文字、测试、打安装包、在目标机上安装；细节在 [使用手册](installer-framework/docs/USER-GUIDE.md)，
+可直接复制的示例在 [installer-framework/example](installer-framework/example/README.md)。
 
 ## 约定
 

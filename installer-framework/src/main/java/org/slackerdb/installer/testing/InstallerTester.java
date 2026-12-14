@@ -66,6 +66,7 @@ public final class InstallerTester {
     private Privilege privilege = Privilege.ROOT;
     private final Map<String, TempDirTarget> targets = new LinkedHashMap<>();
     private final Set<String> unreachable = new HashSet<>();
+    private final Map<String, Platform> nodePlatforms = new HashMap<>();
     private boolean yes = true;
 
     private InstallerTester(Class<? extends InstallerApp> appClass, Path root) {
@@ -150,6 +151,13 @@ public final class InstallerTester {
         return this;
     }
 
+    /** 单独指定某个节点的平台（缺省用 {@link #platform(String)} 的值），用于测试混合平台的集群。 */
+    public synchronized InstallerTester nodePlatform(String node, String platformId) {
+        nodePlatforms.put(node, Platform.of(platformId));
+        targets.remove(node);
+        return this;
+    }
+
     /** 让某个节点连接失败。 */
     public InstallerTester unreachable(String node) {
         unreachable.add(node);
@@ -158,7 +166,8 @@ public final class InstallerTester {
 
     /** 某个节点（本机为 {@code local}）的目标机，可以改它的 {@code fakeProbe()} 模拟环境问题。 */
     public synchronized TempDirTarget target(String node) {
-        return targets.computeIfAbsent(node, n -> new TempDirTarget(n, platform, privilege));
+        return targets.computeIfAbsent(node,
+                n -> new TempDirTarget(n, nodePlatforms.getOrDefault(n, platform), privilege));
     }
 
     /** 某个节点的 {@link Host}（单测页面的 checkXxx 方法用）。 */

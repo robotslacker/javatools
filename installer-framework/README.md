@@ -177,7 +177,7 @@ Windows 上用 `install.bat`，参数相同。退出码：0 成功，1 校验或
 
 | 项 | 要求 |
 |---|---|
-| 平台 | 只支持 Linux；所有节点必须是同一平台（同为 `linux-x64` 或同为 `linux-aarch64`），安装包里要有该平台的 payload（`pack.sh --targets`） |
+| 平台 | 只支持 Linux。节点平台是否必须一致由产品决定：`NodesPage` 缺省要求一致，调用 `setRequireSamePlatform(false)` 后允许 `linux-x64` 与 `linux-aarch64` 混合。安装包里要有所有节点平台的 payload（`pack.sh --targets`） |
 | SSH | 只用公钥认证，私钥不能带口令；不检查主机指纹；需要开启 SFTP（用于上传安装文件） |
 | 命令 | `sh`、`tar`、`id`、`uname`；注册服务需要 systemd |
 | 权限 | 同安装机：root、免密 sudo，或者写进 root 脚本 |

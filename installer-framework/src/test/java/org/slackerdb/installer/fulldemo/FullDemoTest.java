@@ -262,6 +262,37 @@ class FullDemoTest {
     }
 
     @Test
+    void mixedPlatformClusterIsRejectedByDefault() {
+        t.nodePlatform("n2", "linux-aarch64");
+        TestRun run = t.run(CLUSTER);
+        assertEquals(1, run.exitCode(), run::toString);
+        assertTrue(run.output().contains("linux-aarch64"), run.output());
+        assertFalse(run.exists("demo"));
+    }
+
+    @Test
+    void mixedPlatformClusterWhenProductAllowsIt() throws Exception {
+        Path home = TestPayloads.builder(Files.createDirectories(tmp.resolve("pkg-mixed")))
+                .common("lib/demo.jar", "jar")
+                .common("docs/readme.txt", "docs")
+                .common("tools/demo-cli", "#!/bin/sh\n")
+                .platform("linux-x64", "bin/demo", "#!/bin/sh\necho x64\n")
+                .platform("linux-aarch64", "bin/demo", "#!/bin/sh\necho aarch64\n")
+                .build();
+        InstallerTester mixed = InstallerTester.of(MixedPlatformDemoInstaller.class,
+                        Files.createDirectories(tmp.resolve("root-mixed")))
+                .packageHome(home)
+                .nodePlatform("n2", "linux-aarch64");
+        // 预演：页面检查和每个节点的平台 / payload 检查都要通过。
+        // （InstallerTester 的所有节点共用一个临时目录，真正执行时第二个节点会看到第一个节点的安装标记，
+        //  所以这里不做真实安装；真实集群里每个节点是各自的机器。）
+        TestRun run = mixed.dryRun(CLUSTER);
+        assertEquals(0, run.exitCode(), run::toString);
+        assertTrue(run.output().contains("linux-aarch64"), run.output());
+        assertFalse(run.exists("demo"));
+    }
+
+    @Test
     void secretFromEnvironment() {
         t.env("DEMO_PW", "fromenv99");
         TestRun run = t.run(LOCAL.replace("password: secret123", "password: ${env:DEMO_PW}"));

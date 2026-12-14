@@ -629,7 +629,11 @@ public final class PageFlow {
             d.setRoles(roles);
             String platform = null;
             try {
-                platform = hosts().getFirst().platform();
+                List<String> platforms = hosts().stream().map(Host::platform).distinct().toList();
+                org.slackerdb.installer.NodesPage np = page(org.slackerdb.installer.NodesPage.class);
+                boolean mixedAllowed = np != null && !np.isRequireSamePlatform();
+                // 产品允许混合平台且节点平台确实不同：不设统一平台，每个节点按自己的平台检查、取 payload、过滤组件
+                platform = mixedAllowed && platforms.size() > 1 ? null : platforms.getFirst();
             } catch (RuntimeException ignored) {
                 // 连接失败由引擎在连接阶段报告
             }

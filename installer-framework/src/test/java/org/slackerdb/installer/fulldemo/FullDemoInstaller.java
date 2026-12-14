@@ -44,7 +44,7 @@ public class FullDemoInstaller extends InstallerApp {
         addLicensePage(DemoLicensePage.class);
         addReadmePage(DemoReadmePage.class);
         addDeploymentModePage(DeploymentModePage.class);
-        addNodesPage(NodesPage.class);
+        addNodesPage(nodesPage());
         addSelectSoftwareTargetPage(DemoTargetPage.class);
         addInstallTypePage(DemoTypePage.class);
         addComponentsPage(ComponentsPage.class);
@@ -56,6 +56,11 @@ public class FullDemoInstaller extends InstallerApp {
         addSummaryPage(SummaryPage.class);
         addInstallPage(DemoInstallPage.class);
         addFinishPage(DemoFinishPage.class);
+    }
+
+    /** 节点页的类；{@link MixedPlatformDemoInstaller} 换成允许混合平台的版本。 */
+    protected Class<? extends NodesPage> nodesPage() {
+        return NodesPage.class;
     }
 
     public static class DemoWelcomePage extends WelcomePage {

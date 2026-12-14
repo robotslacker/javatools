@@ -293,7 +293,7 @@ Web 向导可以在首页加载响应文件，**允许不完整**：加载后直
 | `LicensePage` | `addLicensePage` | `license.accepted` | `setLicenseResource(classpath)` / `setLicenseText`；必须接受 |
 | `ReadmePage` | `addReadmePage` | — | `setText` / `setTextResource`：安装须知、版本说明 |
 | `DeploymentModePage` | `addDeploymentModePage` | `install.mode`（local/cluster） | `setDefaultMode`、`setAllowCluster`；在 Windows 上自动隐藏 |
-| `NodesPage` | `addNodesPage` | `install.nodes`、`install.ssh.user/port/keyFile` | 只在集群模式下显示；检查连通性、Linux、平台一致；重载 `checkNode(Host)` |
+| `NodesPage` | `addNodesPage` | `install.nodes`、`install.ssh.user/port/keyFile` | 只在集群模式下显示；检查连通性、Linux，缺省还要求平台一致（`setRequireSamePlatform(false)` 允许混合平台）；重载 `checkNode(Host)` |
 | `SelectSoftwareTargetPage` | `addSelectSoftwareTargetPage` | `install.dir` | `setDefaultTargetDirectory`、`getTargetDirectory`；重载 `checkUid(Host)`、`checkAccess(Host, dir)` |
 | `InstallTypePage` | `addInstallTypePage` | `install.type` | `addType(value, label, 组件...)`、`addCustomType(label)`、`isCustom`、`getSelectedComponents` |
 | `ComponentsPage` | `addComponentsPage` | `install.components` | `setDefaultSelected`；没有组件清单或不是"自定义"安装类型时隐藏；自动处理必选与依赖 |
@@ -507,6 +507,17 @@ checks:
 添加 `DeploymentModePage` 和 `NodesPage` 就支持集群安装，产品代码通常不需要改。
 
 - 集群只支持 Linux 节点。
+- 节点平台是否必须一致由产品决定。缺省要求一致；允许混合平台（例如同时有 `linux-x64` 和 `linux-aarch64`）时，
+  在节点页的 `init()` 里调用 `setRequireSamePlatform(false)`：
+
+  ```java
+  public class MyNodesPage extends NodesPage {
+      @Override public void init() { setRequireSamePlatform(false); }
+  }
+  ```
+
+  混合平台时每个节点按自己的平台做检查、取平台 payload、过滤只适用于某些平台的组件；安装包里要有所有节点平台的
+  payload（`pack.sh --targets linux-x64,linux-aarch64`）。摘要页的安装大小此时不显示（没有统一的平台）。
 - 只用 SSH 密钥认证：不支持密码，也不检查主机指纹。用户需要自己准备可信环境。
 - 动作在每个节点上执行。某个节点失败时，只回滚该节点，退出码为 3。
 - 想在不同节点上做不同的事：在 `onEnter` / `validate` 里读 `install.nodes`，或在动作里用 `ctx.node()`、`ctx.roles()`。

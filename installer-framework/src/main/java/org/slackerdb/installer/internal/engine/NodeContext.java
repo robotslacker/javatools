@@ -85,10 +85,16 @@ public class NodeContext {
             return List.of();
         }
         Map<String, List<String>> roles = deployment().getRoles();
-        if (roles == null || roles.isEmpty()) {
-            return c;
+        List<String> forNode = roles == null || roles.isEmpty()
+                ? c : runtime.components().forNode(c, roles.getOrDefault(node(), List.of()));
+        // 混合平台的集群（部署段没有统一平台）：组件按本节点的平台过滤
+        if (deployment().getPlatform() != null) {
+            return forNode;
         }
-        return runtime.components().forNode(c, roles.getOrDefault(node(), List.of()));
+        String platform = platform().id();
+        return forNode.stream()
+                .filter(id -> runtime.components().find(id).map(d -> d.appliesTo(platform)).orElse(true))
+                .toList();
     }
 
     /** 本节点的角色（部署段 {@code roles.<节点>}），没有声明时为空。 */

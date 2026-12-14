@@ -27,6 +27,9 @@
 [插件文档 §2.8「对使用方的要求」](offline-package-maven-plugin/README.md)：插件只对生成离线包的机器有版本要求，
 离线机的环境要与生成机一致，且离线机需要自备前端构建所需的 Node / npm。
 
+installer-framework 对构建机、打包机、安装机和远程节点的要求见
+[installer-framework/README.md「对使用方的要求」](installer-framework/README.md#对使用方的要求)。
+
 ## 构建与安装
 
 根目录的 `pom.xml` 只是聚合 POM，不被任何模块继承；每个工具都是独立 POM，自己维护依赖和插件版本。

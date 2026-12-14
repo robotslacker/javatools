@@ -136,3 +136,49 @@ mvn -o test -pl installer-framework,installer-framework/example -Dvaadin.skip=tr
 | `./install.sh --uninstall --install-dir <目录> --yes` | 卸载，默认保留数据目录；加 `--remove-data` 才删除 |
 
 Windows 上用 `install.bat`，参数相同。退出码：0 成功，1 校验或检查失败（未改动），2 执行失败（已回滚），3 集群部分节点失败。
+
+## 对使用方的要求
+
+框架涉及四类机器：**构建**安装程序 jar 的机器、**打包**的机器、运行安装程序的**安装机**，以及集群模式下的**远程节点**。
+下面按机器列出框架的要求；没有列出的（产品自己的 JDK、框架、运行环境等）框架不做限制。
+
+### 安装程序模块（构建机）
+
+| 项 | 要求 |
+|---|---|
+| JDK | ≥ 21（Vaadin 25 的要求）。只针对产品里的**安装程序模块**；产品本身的程序用什么 JDK 不受影响 |
+| Vaadin / Spring Boot | 安装程序模块的 Vaadin、Spring Boot 版本要与框架一致（见框架 `pom.xml` 的 `vaadin.version`、`spring-boot.version`）。注意使用方父 POM 的 `dependencyManagement` / BOM 会覆盖框架带来的依赖版本，不能把它们降到框架不支持的版本。安装程序是单独的可执行 jar，不影响产品本身用的 Spring Boot / Vaadin 版本 |
+| Maven | 无额外要求，满足所用插件（`vaadin-maven-plugin`、`spring-boot-maven-plugin`）的要求即可 |
+| Node / npm | 构建生产包（`vaadin-maven-plugin` 的 `build-frontend`）时需要，版本由 Vaadin 决定；`PATH` 上没有合适版本时 Vaadin 会联网下载。只跑测试可以用 `-Dvaadin.skip=true` 跳过 |
+| 许可 | 只用到 Vaadin 免费组件（Flow 核心组件、Aura 主题），不需要商业许可 |
+| API | 只能 import `org.slackerdb.installer.*`（及 `.testing`），`internal` 包随时可能变 |
+
+### 打包机
+
+| 项 | 要求 |
+|---|---|
+| `pack.sh` | bash、tar、unzip、`sha256sum` 或 `shasum`；打 Windows 包时还要 `zip`，没有时用 Windows 10 / Server 2019+ 自带的 `tar.exe`。可以在 Linux、macOS 或 Windows（Git Bash / WSL）上为任一目标平台打包 |
+| `pack.ps1` | Windows 10 / Server 2019+ 的 PowerShell 和 `tar.exe`；只能打 `windows-x64` 包，`pack.conf` 只能写单行 `KEY=value`；配置了 `HOOK` 时仍然需要 bash |
+| 发布者准备的资源 | 每个目标平台的 JDK（`<RESOURCE_DIR>/<平台>/jdk`，**≥ 21**，安装程序自己用它运行），Windows 还要 WinSW（`winsw/WinSW-x64.exe`）。JDK 要与目标系统匹配，例如 musl Linux 需要 musl 版 JDK |
+
+### 安装机（运行 `install.sh` / `install.bat` 的机器）
+
+| 项 | 要求 |
+|---|---|
+| 平台 | `linux-x64`、`linux-aarch64`、`windows-x64`。macOS 等其他平台不能运行安装包 |
+| Linux | bash、tar；安装程序只用包内 JDK，不需要预装 Java |
+| Windows | Windows 10 / Server 2019 及以上（需要自带的 `tar.exe`）；只用包内 JDK |
+| 服务注册 | Linux 需要 systemd，Windows 用包内的 WinSW；没有可用的服务托管方式时，带服务的安装在检查阶段失败 |
+| 权限 | 不要求 root / 管理员。需要 root 的命令：是 root 时直接执行，有免密 `sudo -n` 时用 sudo，否则写进 root 脚本由用户事后执行 |
+| Web 向导 | 用户的浏览器要能访问安装机的端口（默认 8088，可用 `--port` 修改）。向导监听所有网卡、**没有登录保护**，只应在可信网络中使用，或改用终端安装（`-f 响应文件`） |
+| 浏览器 | Vaadin 支持的现代浏览器（Chrome、Edge、Firefox、Safari 的当前版本） |
+
+### 远程节点（集群模式）
+
+| 项 | 要求 |
+|---|---|
+| 平台 | 只支持 Linux；所有节点必须是同一平台（同为 `linux-x64` 或同为 `linux-aarch64`），安装包里要有该平台的 payload（`pack.sh --targets`） |
+| SSH | 只用公钥认证，私钥不能带口令；不检查主机指纹；需要开启 SFTP（用于上传安装文件） |
+| 命令 | `sh`、`tar`、`id`、`uname`；注册服务需要 systemd |
+| 权限 | 同安装机：root、免密 sudo，或者写进 root 脚本 |
+| Java | 不需要：安装程序在安装机上运行，远程节点只接收文件和执行命令 |

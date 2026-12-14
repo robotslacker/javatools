@@ -390,7 +390,7 @@ mvn ...:verify
 | API（provided） | `maven-resolver-api`、`maven-resolver-util` 1.9.4（Maven 3.9.0 自带的版本） | Aether 会话、工件/依赖解析、过滤器 |
 | API（provided） | `maven-plugin-annotations` 3.15.1 | `@Mojo`/`@Parameter`/`@Component` |
 | 运行期 | `jackson-databind` 2.18.2 | 读写 `package-lock.json`、`packages.json`、`manifest.json` |
-| 测试 | `junit-jupiter` 6.0.3 | `PomGraphTest` |
+| 测试 | `junit-jupiter` 6.0.3 | `PomGraphTest`、`NpmCollectorTest`、`ManifestWriterTest` |
 | 构建 | `maven-compiler-plugin` 3.15.0 | `release=17` |
 | 构建 | `maven-plugin-plugin` 3.15.1 | 生成插件描述符；`goalPrefix=offline-package` |
 | 构建 | `maven-surefire-plugin` 3.5.5 | 跑单元测试 |
@@ -751,7 +751,7 @@ private boolean foo;
 1. 在 `manifest.json` 增加字段，并在本文 §6 的字段表补充；
 2. 如果新增独立文件，决定是否加入 `checksums.sha256`。当前只校验 `javarepo`/`npmrepo`（zip 或目录），
    新增文件默认不校验；
-3. 更新 `README-offline.md` 的说明（它由 `ManifestWriter.readme()` 生成）；
+3. 更新 `README-offline.md` 的说明（它由 `ManifestWriter.readme()` 生成，其中的插件坐标在运行时填入）；
 4. 保持字段只增不改：`schemaVersion` 目前是 `1`，破坏性变更要升版本。
 
 ### 5.9 测试
@@ -804,11 +804,10 @@ private boolean foo;
 | 位置 | 说明 |
 |---|---|
 | `offline-package-maven-plugin/pom.xml` 的 `<version>` | 插件自身版本 |
-| `ManifestWriter.readme()` | 生成文案里的 `...:1.1.0:verify` 坐标 |
 | 本文 | §2.2 的接入示例、§2.5 的 `...:1.1.0:verify` |
 | 各使用方根 POM 的 `pluginManagement` | 使用方各自升级，不在本仓库 |
 | 各使用方的离线章节 | 其中的 `...:1.1.0:verify` 坐标 |
-| `offline/README-offline.md` | 重新生成时自动更新，不手工改 |
+| `offline/README-offline.md`、`manifest.json` 的 `generatedBy` | 运行时从插件描述符（`${plugin}`）读取坐标，不手工改，代码里也没有写死版本 |
 
 发布/分发注意：
 
@@ -843,6 +842,7 @@ private boolean foo;
 |---|---|---|
 | `schemaVersion` | int | 当前 `1` |
 | `generatedAt` | string | ISO-8601 带偏移 |
+| `generatedBy` | string | 生成离线包的插件坐标 `groupId:artifactId:version`，运行时从插件描述符读取 |
 | `mavenVersion` | string | 生成时的 Maven 版本 |
 | `javaVersion` | string | 生成时的 JVM 版本 |
 | `javarepoFileCount` | int | `javarepo` 文件数（zip 前统计） |

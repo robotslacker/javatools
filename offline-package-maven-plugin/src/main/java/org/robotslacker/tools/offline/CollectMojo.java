@@ -5,6 +5,7 @@ import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MavenPluginManager;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
+import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.plugins.annotations.Component;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
@@ -38,6 +39,10 @@ public class CollectMojo extends AbstractMojo {
 
     @Parameter(defaultValue = "${repositorySystemSession}", readonly = true, required = true)
     private RepositorySystemSession repositorySystemSession;
+
+    /** The running plugin; its coordinates go into manifest.json and README-offline.md. */
+    @Parameter(defaultValue = "${plugin}", readonly = true, required = true)
+    private PluginDescriptor plugin;
 
     @Parameter(property = "offline.dir",
             defaultValue = "${project.basedir}/offline", required = true)
@@ -180,7 +185,8 @@ public class CollectMojo extends AbstractMojo {
             String mavenVersion = session.getSystemProperties()
                     .getProperty("maven.version", "unknown");
             String javaVersion = System.getProperty("java.version", "unknown");
-            new ManifestWriter().write(staging, mavenResult, npmResult, platforms,
+            String pluginCoordinates = plugin.getGroupId() + ":" + plugin.getArtifactId() + ":" + plugin.getVersion();
+            new ManifestWriter(pluginCoordinates).write(staging, mavenResult, npmResult, platforms,
                     mavenVersion, javaVersion);
 
             if (zip) {

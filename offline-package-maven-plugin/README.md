@@ -1,9 +1,9 @@
-# offline-package-maven-plugin 开发文档
+# offline-package-maven-plugin
 
-> 适用版本：`1.0.0`。本文面向维护者，说明插件解决的问题、模块结构、关键设计、扩展点与调试方法。
-> 源码位于 javatools 仓库（https://gitee.com/RobotSlacker/javatools），供多个项目共用。
-> 使用侧步骤（生成离线包、在离线机构建）见各使用方项目自己的离线包章节；
-> 本文第 2 节给出接入方式和维护者最常用的最短命令。
+> 适用版本：`1.0.0`。源码位于 javatools 仓库（https://gitee.com/RobotSlacker/javatools），供多个项目共用。
+>
+> - **使用者**看第 2 节：安装插件、接入项目、生成离线包、在离线机上构建、校验；
+> - **维护者**再看第 3 节以后：模块结构、关键设计、扩展点与调试方法。
 
 ---
 
@@ -51,7 +51,18 @@ Maven 依赖（以及可选的 npm 依赖）收集成一个自包含的离线包
 
 ---
 
-## 2. 快速开始
+## 2. 使用说明
+
+整体流程：
+
+1. **联网机器**：安装插件（§2.1），在项目里接入（§2.2），生成离线包（§2.3）；
+2. **拷贝**：把 `offline/` 下的 `javarepo.zip`、`npmrepo.zip`（以及 `checksums.sha256`、`README-offline.md`）
+   连同项目源码一起拷到离线机器；
+3. **离线机器**：解压后用 `mvn -o` 构建（§2.4）；
+4. 依赖有变化（任何 `pom.xml`、`package-lock.json`）时，回到联网机器重新生成，离线机上的 `offline/` 必须与
+   源码版本匹配。
+
+两台机器都需要：JDK、Maven 3.9.16；项目有前端模块时还需要 Node/npm。离线机不需要能访问任何仓库。
 
 ### 2.1 构建、测试、安装
 
@@ -127,6 +138,9 @@ mvn -f offline-package-maven-plugin/pom.xml install
 mvn -Poffline-package validate
 ```
 
+默认生成 `offline/javarepo.zip` 和 `offline/npmrepo.zip`，并删除未压缩的 `javarepo/`、`npmrepo/` 目录。
+完成后先看 `offline/gaps.txt`：内容为 `No gaps recorded.` 才算干净，否则逐条人工确认（见 §6.3）。
+
 常用变体：
 
 ```bash
@@ -141,7 +155,44 @@ mvn -Poffline-package validate \
   -Doffline.clean=true
 ```
 
-### 2.4 校验离线仓库
+生成时的几点行为：
+
+- **只需要联网一次**：Maven 依赖取自本机 `~/.m2`，缺的才下载；npm 包优先复用本地缓存（上一版
+  `offline/npmrepo`、`NPM_CONFIG_CACHE`、`npm config get cache` 指向的本机缓存），本地确实没有的包才执行
+  `npm pack` 访问 registry。额外的缓存目录用 `-Doffline.npm.cache.dirs=<dir>`（逗号或分号分隔）。
+- **POM 闭包完整**：`javarepo` 不只有进 classpath 的 jar，还带父 POM、import 的 BOM 和 Maven 收集依赖时会读到的
+  每个候选版本的 POM，所以离线构建不会出现 `The POM for ... is missing`。有必需的 POM 打不进包时，生成直接
+  失败，而不是产出不完整的离线包。
+- **落选版本的 jar 也打包**（`-Doffline.candidate.jars`，默认开启）：离线改了 POM 或解析顺序变了时仓库仍然可用；
+  不需要时用 `-Doffline.candidate.jars=false` 减小体积。
+- **默认三个目标平台**：`windows-x86_64`、`linux-amd64`、`linux-arm64`，平台相关的原生依赖三份都收；
+  用 `-Doffline.platforms` 缩小范围。
+- **重新生成是原子的**：先写到同级的 staging 目录，全部成功后才替换 `offline/`；失败时旧包保持不变。
+
+### 2.4 在离线机上构建
+
+把 `javarepo.zip`、`npmrepo.zip` 解压到同一个目录（下文记作 `<offline>`，其中直接包含 `javarepo/` 和
+`npmrepo/`，注意不要多解压一层）。可以先用 `checksums.sha256` 核对 zip 是否完整。然后在项目根目录：
+
+```bash
+# 只有 Maven 依赖的项目
+mvn -o -Dmaven.repo.local=/tmp/m2 -Dmaven.repo.local.tail=<offline>/javarepo clean package
+
+# 有前端（npm）模块的项目：同时把 npm 缓存指向 npmrepo 并强制 npm 离线
+NPM_CONFIG_CACHE=<offline>/npmrepo NPM_CONFIG_OFFLINE=true \
+  mvn -o -Dmaven.repo.local=/tmp/m2 -Dmaven.repo.local.tail=<offline>/javarepo clean package
+```
+
+- `-Dmaven.repo.local.tail` 把 `javarepo` 作为**只读**的后备仓库；`-Dmaven.repo.local` 是一个可写的主仓库，
+  构建产物和 `install` 的结果写在这里。`/tmp/m2` 只是占位，Windows 上换成 `%TEMP%\m2` 之类的可写目录。
+- Windows 的 cmd 里环境变量用 `set NPM_CONFIG_CACHE=<offline>\npmrepo` 等先设置，再执行 `mvn`。
+- 暂时不需要前端模块时，可以用 `-pl` 排除它（例如 `-pl !<前端模块> -am`），这样不设 npm 环境变量也能构建。
+- 除 `mvn deploy` 外的命令都可以加 `-o`；部署到 `file://` 仓库时不要加 `-o`（Maven deploy 插件拒绝离线模式）。
+- `mvn clean` 不会删 `offline/`（前提是使用方按 §2.2 没有把它加进 clean 范围）。
+
+离线包里的 `README-offline.md` 是插件生成的同一份简要说明，可以直接随包发给离线机的使用者。
+
+### 2.5 校验离线仓库
 
 先解压 `javarepo.zip`（注意不要多解压一层），然后在**已安装插件的机器**（通常就是生成离线包的机器）上，
 于使用方项目根目录执行：
@@ -160,7 +211,7 @@ mvn -o -N org.robotslacker.tools:offline-package-maven-plugin:1.0.0:verify \
 > 插件的运行期依赖（Jackson）也只在使用方自己用到时才会进包。要在离线机上跑 `verify`，需要另外把插件及其
 > 运行期依赖装进离线机的本地仓库。
 
-### 2.5 参数
+### 2.6 参数
 
 | Maven 属性 | Mojo 字段 | 默认值 | 说明 |
 |---|---|---|---|
@@ -178,7 +229,7 @@ mvn -o -N org.robotslacker.tools:offline-package-maven-plugin:1.0.0:verify \
 
 `offline.platforms` 只接受 `Platform.DEFAULTS` 里的 id；未知值会以 `MojoFailureException` 失败。
 
-### 2.6 产物
+### 2.7 产物
 
 `offline.zip=true`（默认）时：
 
@@ -597,7 +648,7 @@ private boolean foo;
 - 属性名统一 `offline.` 前缀；字段名用 camelCase；
 - 布尔参数用 `-Doffline.foo=true/false` 覆盖；
 - 默认值要能保证“不传参数也能生成完整包”；
-- 改完同步 §2.5 参数表、各使用方的离线章节，以及 `ManifestWriter` 里生成的说明（如果需要）。
+- 改完同步 §2.6 参数表、各使用方的离线章节，以及 `ManifestWriter` 里生成的说明（如果需要）。
 
 ### 5.5 新增目标平台
 
@@ -700,7 +751,7 @@ private boolean foo;
 |---|---|
 | `offline-package-maven-plugin/pom.xml` 的 `<version>` | 插件自身版本 |
 | `ManifestWriter.readme()` | 生成文案里的 `...:1.0.0:verify` 坐标 |
-| 本文 | §2.2 的接入示例、§2.4 的 `...:1.0.0:verify` |
+| 本文 | §2.2 的接入示例、§2.5 的 `...:1.0.0:verify` |
 | 各使用方根 POM 的 `pluginManagement` | 使用方各自升级，不在本仓库 |
 | 各使用方的离线章节 | 其中的 `...:1.0.0:verify` 坐标 |
 | `offline/README-offline.md` | 重新生成时自动更新，不手工改 |

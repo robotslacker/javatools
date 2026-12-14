@@ -38,8 +38,12 @@ mvn -pl installer-framework install
 
 ## 在项目中使用
 
-**离线包插件**：在项目根 POM 中固定版本，通常用一个 `offline-package` profile 在 `validate` 阶段调用 `collect`，
-然后执行 `mvn -Poffline-package validate`。完整的接入示例见 [插件文档 §2.2](offline-package-maven-plugin/README.md)。
+**离线包插件**：在项目根 POM 中固定版本，通常用一个 `offline-package` profile 在 `validate` 阶段调用 `collect`；
+在联网机器上执行 `mvn -Poffline-package validate` 生成 `offline/javarepo.zip`、`offline/npmrepo.zip`，拷到离线机器解压后用
+`mvn -o -Dmaven.repo.local.tail=<offline>/javarepo ...` 构建。
+
+完整使用说明见插件文档 [offline-package-maven-plugin/README.md](offline-package-maven-plugin/README.md) 第 2 节
+「使用说明」：接入示例（§2.2）、生成离线包（§2.3）、在离线机上构建（§2.4）、校验（§2.5）、参数（§2.6）、产物（§2.7）。
 
 **安装程序框架**：
 

@@ -9,7 +9,6 @@
         每个工具都是独立 POM，自己维护版本，也可以单独构建：
             mvn install                                              # 全部安装到本地仓库
             mvn -f offline-package-maven-plugin/pom.xml install      # 只装离线包插件
-            mvn -pl installer-framework,installer-framework/example test -Dvaadin.skip=true
     -->
     <groupId>org.robotslacker.tools</groupId>
     <artifactId>javatools</artifactId>
@@ -18,7 +17,5 @@
 
     <modules>
         <module>offline-package-maven-plugin</module>
-        <module>installer-framework</module>
-        <module>installer-framework/example</module>
     </modules>
 </project>
